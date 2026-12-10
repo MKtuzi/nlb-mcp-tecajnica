@@ -8,6 +8,7 @@ MCPServer.call_tool v ročnem smoke testu (glej dnevnik.md).
 
 from datetime import date
 
+from tecajnica import ecb_client
 from tecajnica.server import pretvori_znesek, tecaj_danes, zgodovina
 
 CSV_GLAVA = "CURRENCY,TIME_PERIOD,OBS_VALUE"
@@ -32,16 +33,32 @@ async def test_tecaj_danes_normalen(httpx_mock):
     }
 
 
-async def test_tecaj_danes_neznana_valuta(httpx_mock):
+async def test_tecaj_danes_neznana_valuta(httpx_mock, caplog):
     httpx_mock.add_response(status_code=404)
-    rezultat = await tecaj_danes("ZZZ")
+    with caplog.at_level("WARNING", logger="tecajnica.server"):
+        rezultat = await tecaj_danes("ZZZ")
     assert "napaka" in rezultat
+    assert any(zapis.levelname == "WARNING" for zapis in caplog.records)
 
 
 async def test_tecaj_danes_neveljavna_oblika_brez_klica_omrezja(httpx_mock):
     rezultat = await tecaj_danes("US")  # samo 2 znaka
     assert "napaka" in rezultat
     assert httpx_mock.get_requests() == []
+
+
+async def test_tecaj_danes_nepricakovana_napaka_ne_podre_streznika(monkeypatch, caplog):
+    async def pocenjen(_valuta):
+        raise RuntimeError("nepričakovan hrošč")
+
+    monkeypatch.setattr(ecb_client, "pridobi_zadnji_tecaj", pocenjen)
+    with caplog.at_level("ERROR", logger="tecajnica.server"):
+        rezultat = await tecaj_danes("USD")
+
+    assert "napaka" in rezultat
+    # notranjih podrobnosti (ime izjeme) ne razkrivamo klicatelju, samo v logu
+    assert "RuntimeError" not in rezultat["napaka"]
+    assert any(zapis.levelname == "ERROR" for zapis in caplog.records)
 
 
 # --- pretvori_znesek -----------------------------------------------------------
@@ -91,6 +108,15 @@ async def test_pretvori_znesek_neveljaven_znesek_brez_klica_omrezja(httpx_mock):
     assert httpx_mock.get_requests() == []
 
 
+async def test_pretvori_znesek_nepricakovana_napaka_ne_podre_streznika(monkeypatch):
+    async def pocenjen(_valuta):
+        raise RuntimeError("nepričakovan hrošč")
+
+    monkeypatch.setattr(ecb_client, "pridobi_zadnji_tecaj", pocenjen)
+    rezultat = await pretvori_znesek(10, "EUR", "USD")
+    assert "napaka" in rezultat
+
+
 # --- zgodovina -----------------------------------------------------------------
 
 
@@ -118,6 +144,15 @@ async def test_zgodovina_od_vecji_kot_do_brez_klica_omrezja(httpx_mock):
     rezultat = await zgodovina("USD", date(2026, 12, 9), date(2026, 12, 1))
     assert "napaka" in rezultat
     assert httpx_mock.get_requests() == []
+
+
+async def test_zgodovina_nepricakovana_napaka_ne_podre_streznika(monkeypatch):
+    async def pocenjen(_valuta, _od, _do):
+        raise RuntimeError("nepričakovan hrošč")
+
+    monkeypatch.setattr(ecb_client, "pridobi_zgodovino", pocenjen)
+    rezultat = await zgodovina("USD", date(2026, 12, 1), date(2026, 12, 9))
+    assert "napaka" in rezultat
 
 
 async def test_zgodovina_predolgo_obdobje_brez_klica_omrezja(httpx_mock):

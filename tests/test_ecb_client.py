@@ -118,6 +118,21 @@ async def test_404_se_ne_ponovi(httpx_mock):
     assert len(httpx_mock.get_requests()) == 1
 
 
+async def test_timeout_se_obravnava_enako_kot_omrezna_napaka(httpx_mock):
+    """Timeout je httpx.TransportError tako kot ConnectError - tudi on sproži retry."""
+    httpx_mock.add_exception(httpx.ReadTimeout("prepočasen odziv"))
+    httpx_mock.add_response(text=_csv(("USD", "2026-12-09", "1.088")))
+    tecaj = await ecb_client.pridobi_zadnji_tecaj("USD")
+    assert tecaj.tecaj == Decimal("1.088")
+
+
+async def test_uspesen_klic_se_zabeleži_na_info_nivoju(httpx_mock, caplog):
+    httpx_mock.add_response(text=_csv(("USD", "2026-12-09", "1.088")))
+    with caplog.at_level("INFO", logger="tecajnica.ecb_client"):
+        await ecb_client.pridobi_zadnji_tecaj("USD")
+    assert any("USD" in zapis.message for zapis in caplog.records)
+
+
 # --- predpomnilnik -------------------------------------------------------------
 
 

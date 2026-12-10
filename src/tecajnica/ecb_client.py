@@ -18,14 +18,13 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
-import logging
-import sys
 import time
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 import httpx
 
+from tecajnica.logging_setup import pridobi_logger
 from tecajnica.models import EcbNedosegljiv, NeznanaValuta, NiPodatkov, Tecaj
 
 BASE_URL = "https://data-api.ecb.europa.eu/service/data/EXR"
@@ -35,14 +34,7 @@ MAX_POSKUSI = 3
 ZACETNI_ZAMIK_S = 1.0  # exponential backoff: 1s, 2s (samo na 5xx/omrežne napake)
 CACHE_TTL_S = 3600.0  # 1 ura
 
-# MCP stdio transport uses stdout for the protocol itself, so all logging
-# (incl. retries below) must go to stderr, never stdout.
-logger = logging.getLogger("tecajnica.ecb_client")
-if not logger.handlers:
-    _handler = logging.StreamHandler(sys.stderr)
-    _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
-    logger.addHandler(_handler)
-    logger.setLevel(logging.INFO)
+logger = pridobi_logger("tecajnica.ecb_client")
 
 _cache: dict[tuple, tuple[float, list[Tecaj]]] = {}
 
@@ -138,6 +130,7 @@ async def _pridobi(valuta: str, params: dict) -> list[Tecaj]:
         raise NeznanaValuta(valuta)
 
     podatki = _parse_csv(odziv.text)
+    logger.info("ECB odziv OK: valuta=%s, %d opazovanj", valuta, len(podatki))
     _cache_set(kljuc, podatki)
     return podatki
 

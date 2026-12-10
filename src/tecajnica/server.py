@@ -18,6 +18,7 @@ from decimal import Decimal, InvalidOperation
 from mcp.server.mcpserver import MCPServer
 
 from tecajnica import ecb_client
+from tecajnica.logging_setup import pridobi_logger
 from tecajnica.models import (
     TecajnicaError,
     preveri_obdobje,
@@ -25,6 +26,9 @@ from tecajnica.models import (
     zaokrozi_tecaj,
     zaokrozi_znesek,
 )
+
+logger = pridobi_logger("tecajnica.server")
+SPLOSNA_NAPAKA = "Prišlo je do nepričakovane napake. Poskusi znova čez nekaj časa."
 
 mcp = MCPServer("tecajnica")
 
@@ -40,7 +44,11 @@ async def tecaj_danes(valuta: str) -> dict:
         v = preveri_valuto(valuta)
         t = await ecb_client.pridobi_zadnji_tecaj(v)
     except TecajnicaError as napaka:
+        logger.warning("tecaj_danes(%r): %s", valuta, napaka)
         return {"napaka": str(napaka)}
+    except Exception:
+        logger.exception("tecaj_danes(%r): nepričakovana napaka", valuta)
+        return {"napaka": SPLOSNA_NAPAKA}
 
     return {
         "valuta": t.valuta,
@@ -78,7 +86,13 @@ async def pretvori_znesek(znesek: float, iz_valute: str, v_valuto: str) -> dict:
             uporabljen_tecaj = tecaj_v.tecaj / tecaj_iz.tecaj
             datum = min(tecaj_iz.datum, tecaj_v.datum)
     except TecajnicaError as napaka:
+        logger.warning("pretvori_znesek(%r, %r, %r): %s", znesek, iz_valute, v_valuto, napaka)
         return {"napaka": str(napaka)}
+    except Exception:
+        logger.exception(
+            "pretvori_znesek(%r, %r, %r): nepričakovana napaka", znesek, iz_valute, v_valuto
+        )
+        return {"napaka": SPLOSNA_NAPAKA}
 
     return {
         "znesek": str(zaokrozi_znesek(znesek_d)),
@@ -98,7 +112,11 @@ async def zgodovina(valuta: str, od: date, do: date) -> dict:
         preveri_obdobje(od, do)
         podatki = await ecb_client.pridobi_zgodovino(v, od, do)
     except TecajnicaError as napaka:
+        logger.warning("zgodovina(%r, %s, %s): %s", valuta, od, do, napaka)
         return {"napaka": str(napaka)}
+    except Exception:
+        logger.exception("zgodovina(%r, %s, %s): nepričakovana napaka", valuta, od, do)
+        return {"napaka": SPLOSNA_NAPAKA}
 
     return {
         "valuta": v,
