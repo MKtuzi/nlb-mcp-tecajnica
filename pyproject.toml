@@ -1,0 +1,38 @@
+[project]
+name = "nlb-mcp-tecajnica"
+version = "0.1.0"
+description = "MCP server exposing ECB reference exchange rates as tools"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "mcp>=2.3.0,<3.0.0",
+    "httpx>=0.28.0,<0.29.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2.0,<10.0.0",
+    "pytest-httpx>=0.36.2,<0.37.0",
+    "ruff>=0.17.6,<0.18.0",
+]
+
+[project.scripts]
+tecajnica = "tecajnica.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
