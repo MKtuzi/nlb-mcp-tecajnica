@@ -81,9 +81,22 @@ claude mcp add --transport http tecajnica http://192.168.0.133:8000/mcp
 }
 ```
 
-**Claude Desktop**, remote HTTP — there is no documented config-file key for this; Anthropic's own
-docs route it through the UI instead: Settings → Connectors → Add custom connector → paste
-`http://192.168.0.133:8000/mcp`.
+**Claude Desktop**, remote HTTP — Desktop's config only launches local processes, so bridge to the
+LAN server with [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) (needs Node.js; `--allow-http`
+because the server is plain HTTP on the LAN). This is the setup shown in the screenshot below:
+
+```json
+{
+  "mcpServers": {
+    "tecajnica": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://192.168.0.133:8000/mcp", "--allow-http"]
+    }
+  }
+}
+```
+
+Fully quit Claude Desktop (including the tray icon) and reopen it after editing the config.
 
 ## Tool examples (real output, not illustrative)
 
