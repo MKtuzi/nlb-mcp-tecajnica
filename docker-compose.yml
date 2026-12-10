@@ -1,0 +1,7 @@
+services:
+  tecajnica:
+    build: .
+    image: nlb-mcp-tecajnica:latest
+    restart: unless-stopped
+    ports:
+      - "8000:8000"  # samo LAN - gostitelj ne sme preusmerjati tega porta navzven

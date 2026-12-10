@@ -130,7 +130,16 @@ def main() -> None:
     transport = os.environ.get("MCP_TRANSPORT", "stdio").lower()
     if transport not in ("stdio", "http"):
         raise SystemExit(f"Neznan MCP_TRANSPORT: {transport!r} (pričakovano 'stdio' ali 'http')")
-    mcp.run(transport="streamable-http" if transport == "http" else "stdio")
+
+    if transport == "stdio":
+        mcp.run(transport="stdio")
+        return
+
+    # Privzeto (127.0.0.1) ni dosegljivo od zunaj Docker containerja - za HTTP
+    # transport moramo poslušati na vseh vmesnikih znotraj containerja.
+    host = os.environ.get("MCP_HOST", "0.0.0.0")  # noqa: S104 - namenoma znotraj containerja
+    port = int(os.environ.get("MCP_PORT", "8000"))
+    mcp.run(transport="streamable-http", host=host, port=port)
 
 
 if __name__ == "__main__":
