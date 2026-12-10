@@ -120,6 +120,13 @@ async def _poizvedi_z_retry(url: str, params: dict) -> httpx.Response:
 
 
 async def _pridobi(valuta: str, params: dict) -> list[Tecaj]:
+    # Brez enega od teh parametrov bi ECB vrnil celotno zgodovino valute -
+    # to ni vljudno (glej PREDAJA_CC.md § 2) in bi bilo počasno.
+    if "lastNObservations" not in params and not {"startPeriod", "endPeriod"} <= params.keys():
+        raise ValueError(
+            "Poizvedba brez 'lastNObservations' ali 'startPeriod'+'endPeriod' ni dovoljena."
+        )
+
     kljuc = (valuta, tuple(sorted(params.items())))
     iz_predpomnilnika = _cache_get(kljuc)
     if iz_predpomnilnika is not None:
