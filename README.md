@@ -126,6 +126,10 @@ ECB simply never published a rate for them:
 }
 ```
 
+![Claude Desktop calling pretvori_znesek via the LAN HTTP server](docs/claude-desktop.png)
+
+*Claude Desktop calling `pretvori_znesek` via the LAN HTTP server.*
+
 ## Decisions and trade-offs
 
 - **Rounding**: rates are kept at 4 decimals (ECB itself publishes 4-5), converted amounts at 2
